@@ -20,13 +20,127 @@ const firebaseConfig={
 let auth=null,db=null,unsubscribe=null,allOrders=[];
 const $=id=>document.getElementById(id);
 const statuses=["RECEIVED","PREPARING","READY TO PICK UP","RIDER IS OTW","DONE"];
-function init(){if(firebaseConfig.apiKey==="YOUR_FIREBASE_API_KEY"){$("login-error").textContent="Firebase is not configured. Add your Firebase Web App settings in admin.html.";return false;}if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();return true;}
-function peso(n){return "₱"+Number(n||0).toLocaleString("en-PH");}
+function init() {
+  try {
+    if (typeof firebase === "undefined") {
+      throw new Error("Firebase SDK failed to load. Check your internet connection.");
+    }
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+
+    const app = firebase.app();
+
+    auth = app.auth();
+    db = app.firestore();
+
+    if (!auth || !db) {
+      throw new Error("Firebase Authentication or Firestore failed to initialize.");
+    }
+
+    console.log("The Bean Firebase initialized successfully.");
+    return true;
+
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
+
+    $("login-error").textContent =
+      "Firebase initialization failed: " + error.message;
+
+    return false;
+  }
+}
+
+  function peso(n){return "₱"+Number(n||0).toLocaleString("en-PH");}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function dateText(ts){if(!ts)return "Just now";const d=ts.toDate?ts.toDate():new Date(ts);return d.toLocaleString("en-PH");}
 function subscribe(){if(unsubscribe)unsubscribe();$("live-status").textContent="Live updates connected · updating automatically";unsubscribe=db.collection("orders").orderBy("createdAt","desc").limit(100).onSnapshot(snap=>{allOrders=snap.docs.map(d=>({id:d.id,...d.data()}));render();$("live-status").textContent="Live updates · "+new Date().toLocaleTimeString();},err=>{$("global-error").textContent="Could not load orders: "+err.message;});}
 function render(){const filter=$("filter").value;const list=allOrders.filter(o=>filter==="ALL"||o.status===filter);const root=$("orders");root.innerHTML="";if(!list.length){root.innerHTML='<div class="card empty">No orders found for this filter.</div>';return;}list.forEach(o=>{const card=document.createElement("article");card.className="order";const customer=o.customer||{};const items=Array.isArray(o.items)?o.items:[];card.innerHTML=`<div class="order-head"><div><h2>Order #${esc((o.orderId||o.id).slice(0,10).toUpperCase())}</h2><div class="muted">${esc(dateText(o.createdAt))}</div></div><span class="pill">${esc(o.status||"RECEIVED")}</span></div><div class="meta"><b>${esc(customer.name||"Customer")}</b> · ${esc(customer.phone||"")}<br>${esc(o.orderType||"")}${o.address?"<br>"+esc(o.address):""}${o.latitude&&o.longitude?`<br><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(o.latitude+","+o.longitude)}">Open delivery pin ↗</a>`:""}<br>Reference: ${esc(o.orderId||o.id)}</div><div class="items">${items.map(it=>`<div class="item"><span>${esc(it.name)}<br><small class="muted">${esc(it.variant)} × ${esc(it.qty)}${it.notes?" · "+esc(it.notes):""}</small></span><b>${peso(Number(it.price||0)*Number(it.qty||0))}</b></div>`).join("")}</div>${o.instructions?`<div class="meta"><b>Instructions:</b> ${esc(o.instructions)}</div>`:""}<div class="total"><span>Total</span><strong>${peso(o.total)}</strong></div><div class="statusrow"><select aria-label="Update status">${statuses.map(s=>`<option ${s===(o.status||"RECEIVED")?"selected":""}>${s}</option>`).join("")}</select><button>UPDATE</button></div>`;const sel=card.querySelector("select"),btn=card.querySelector("button");btn.addEventListener("click",async()=>{btn.disabled=true;try{await db.collection("orders").doc(o.id).update({status:sel.value,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});btn.textContent="SAVED";setTimeout(()=>{btn.textContent="UPDATE";btn.disabled=false;},900);}catch(e){alert("Could not update order: "+e.message);btn.disabled=false;}});root.append(card);});}
-$("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-error").textContent="Signing in…";try{await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);$("login-error").textContent="";}catch(err){$("login-error").textContent=err.message;}});
+
+$("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  if (!auth) {
+    $("login-error").textContent =
+      "Firebase is not connected. Please reload the page.";
+    return;
+  }
+
+  const button = $("login-form").querySelector("button");
+
+  button.disabled = true;
+  button.textContent = "SIGNING IN...";
+  $("login-error").textContent = "";
+
+  try {
+    const email = $("email").value.trim();
+    const password = $("password").value;
+
+    await auth.signInWithEmailAndPassword(email, password);
+
+  } catch (error) {
+    console.error("Login error:", error);
+
+    $("login-error").textContent =
+      "Sign-in failed: " + error.message;
+
+  } finally {
+    button.disabled = false;
+    button.textContent = "SIGN IN";
+  }
+});
+
+$("logout").onclick = () => {
+  if (auth) auth.signOut();
+};
+
+$("refresh").onclick = () => {
+  if (db) subscribe();
+};
+
+$("filter").onchange = render;
+
+if (init()) {
+  auth.onAuthStateChanged(async (user) => {
+
+    if (!user) {
+      if (unsubscribe) unsubscribe();
+
+      $("login").classList.remove("hidden");
+      $("dashboard").classList.add("hidden");
+      return;
+    }
+
+    try {
+      const admin = await db.collection("admins")
+        .doc(user.uid)
+        .get();
+
+      if (!admin.exists || admin.data().role !== "staff") {
+        await auth.signOut();
+
+        $("login-error").textContent =
+          "This account is not authorized as The Bean staff.";
+
+        return;
+      }
+
+      $("login").classList.add("hidden");
+      $("dashboard").classList.remove("hidden");
+
+      subscribe();
+
+    } catch (error) {
+      console.error("Staff verification error:", error);
+
+      $("login-error").textContent =
+        "Staff verification failed: " + error.message;
+
+      await auth.signOut();
+    }
+  });
+}
 $("logout").onclick=()=>auth.signOut();$("refresh").onclick=()=>subscribe();$("filter").onchange=render;
 if(init())auth.onAuthStateChanged(async user=>{if(!user){if(unsubscribe)unsubscribe();$("login").classList.remove("hidden");$("dashboard").classList.add("hidden");return;}try{const admin=await db.collection("admins").doc(user.uid).get();if(!admin.exists||admin.data().role!=="staff"){await auth.signOut();$("login-error").textContent="This account is not authorized as The Bean staff. Ask the Firebase project administrator to grant staff access.";return;}$("login").classList.add("hidden");$("dashboard").classList.remove("hidden");subscribe();}catch(e){$("login-error").textContent="Staff access check failed: "+e.message;await auth.signOut();}});
 </script></body></html>
