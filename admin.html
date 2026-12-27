@@ -17,7 +17,8 @@ const firebaseConfig={
   appId: "1:980884806492:web:c99ab47583aca61723ff99",
   measurementId: "G-SXNB5ZNCGR"
 };
-let auth=null,db=null,unsubscribe=null,allOrders=[];\nlet alertsEnabled=false, audioContext=null, knownOrderIds=new Set(), firstOrdersSnapshot=true;
+let auth=null,db=null,unsubscribe=null,allOrders=[];
+let alertsEnabled=false, audioContext=null, knownOrderIds=new Set(), firstOrdersSnapshot=true;
 const $=id=>document.getElementById(id);
 const statuses=["RECEIVED","PREPARING","READY TO PICK UP","RIDER IS OTW","DONE"];
 function init() {
@@ -250,8 +251,21 @@ $("login-form").addEventListener("submit", async (e) => {
   } catch (error) {
     console.error("Login error:", error);
 
-    $("login-error").textContent =
-      "Sign-in failed: " + error.message;
+    const messages = {
+      "auth/wrong-password": "Incorrect password. Please try again.",
+      "auth/invalid-credential": "Incorrect email or password. Please check your details and try again.",
+      "auth/user-not-found": "No account was found for this email address.",
+      "auth/invalid-email": "Please enter a valid email address.",
+      "auth/user-disabled": "This account has been disabled. Please contact the administrator.",
+      "auth/too-many-requests": "Too many unsuccessful attempts. Please wait a while and try again.",
+      "auth/network-request-failed": "Network error. Check your internet connection and try again.",
+      "auth/operation-not-allowed": "Email/password sign-in is not enabled in Firebase Authentication."
+    };
+
+    const friendlyMessage = messages[error.code] ||
+      "Unable to sign in: " + (error.message || "Please try again.");
+
+    $("login-error").textContent = friendlyMessage;
 
   } finally {
     button.disabled = false;
@@ -296,4 +310,4 @@ if (init()) {
     }
   });
 }
-</script></body></html>s
+</script></body></html>
