@@ -141,6 +141,9 @@ async function enableAlerts() {
   playOrderSound();
 }
 
+// Connect the button to the browser permission and sound setup.
+$("enable-alerts").addEventListener("click", enableAlerts);
+
 function subscribe(){
   if(unsubscribe) unsubscribe();
   firstOrdersSnapshot = true;
