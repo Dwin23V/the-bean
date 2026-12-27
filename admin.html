@@ -280,7 +280,7 @@ if (init()) {
 
     try {
       const admin = await db.collection("admins").doc(user.uid).get();
-      if (!admin.exists || admin.data().role !== "staff") {
+      if (!admin.exists) {
         await auth.signOut();
         $("login-error").textContent =
           "This account is not authorized as The Bean staff. Ask the Firebase project administrator to grant access.";
@@ -296,4 +296,4 @@ if (init()) {
     }
   });
 }
-</script></body></html>
+</script></body></html>s
