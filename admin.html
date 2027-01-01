@@ -24,7 +24,7 @@
 <main class="wrap">
   <section id="login" class="card login">
     <h1>Staff sign in</h1>
-    <p class="muted">Sign in with your authorized staff account.</p>
+    <p class="muted">Sign in with your authorized staff Firebase account.</p>
     <form id="login-form">
       <label class="field" for="email">Email</label>
       <input id="email" type="email" autocomplete="username" required>
@@ -50,8 +50,7 @@
     </div>
     <div class="attendance-details" id="attendance-details">Attendance information will appear here.</div>
     <p class="muted">One-hour break allowance. All break time, including time beyond 60 minutes, is deducted from payable hours.</p>
-    <p class="error" id="attendance-error"></p>
-    <div id="email-verification-panel" class="hidden" style="margin-top:12px"><button type="button" class="secondary" id="resend-verification">RESEND VERIFICATION EMAIL</button><p class="muted" id="verification-message">Your email is not verified yet. Request a new verification link.</p></div>
+    <p class="muted">For TIME IN and TIME OUT, take or upload a clear selfie. GPS must confirm you are at The Bean.</p><input id="attendance-photo" type="file" accept="image/*" capture="user" class="hidden"><p class="error" id="attendance-error"></p>
   </section>
   <div class="toolbar" style="margin-top:20px">
     <div class="notification-settings">
@@ -276,7 +275,8 @@ $("enable-alerts").addEventListener("click", enableAlerts);
 
 
 // THE BEAN STAFF ATTENDANCE
-let attendanceState = {status:"OUT"}, attendanceBusy = false;
+let attendanceState = {status:"OUT"}, attendanceBusy = false, pendingAttendanceAction = null;
+const BEAN_LAT = 18.5587222, BEAN_LNG = 121.2365278, BEAN_RADIUS_METERS = 100;
 function setAttendanceButtons() {
   const s = attendanceState.status || "OUT";
   $("att-time-in").disabled = attendanceBusy || s !== "OUT";
@@ -286,87 +286,43 @@ function setAttendanceButtons() {
   $("attendance-status").textContent = s.replaceAll("_"," ");
 }
 function renderAttendance(s) {
-  attendanceState = s || {status:"OUT"};
-  setAttendanceButtons();
+  attendanceState = s || {status:"OUT"}; setAttendanceButtons();
   const out = [];
-  for (const [label,key] of [["Time in","timeIn"],["Break started","breakStart"],["Returned from break","breakEnd"],["Time out","timeOut"]]) {
-    if (attendanceState[key]) out.push(label + ": " + new Date(attendanceState[key]).toLocaleString("en-PH"));
-  }
-  if (attendanceState.breakMinutes != null) out.push("Break minutes: " + attendanceState.breakMinutes);
-  if (attendanceState.netHours != null) out.push("Net working hours: " + Number(attendanceState.netHours).toFixed(2));
-  if (attendanceState.extraHours != null) out.push("Extra hours: " + Number(attendanceState.extraHours).toFixed(2));
-  if (attendanceState.totalPay != null) out.push("Estimated pay: ₱" + Number(attendanceState.totalPay).toFixed(2));
-  $("attendance-details").textContent = out.join("\\n") || "No active shift. Press TIME IN to begin.";
+  for (const [label,key] of [["Time in","timeIn"],["Break started","breakStart"],["Returned from break","breakEnd"],["Time out","timeOut"]]) if(attendanceState[key]) out.push(label+": "+new Date(attendanceState[key]).toLocaleString("en-PH"));
+  if(attendanceState.breakMinutes!=null) out.push("Break minutes: "+attendanceState.breakMinutes);
+  if(attendanceState.netHours!=null) out.push("Net working hours: "+Number(attendanceState.netHours).toFixed(2));
+  if(attendanceState.extraHours!=null) out.push("Extra hours: "+Number(attendanceState.extraHours).toFixed(2));
+  if(attendanceState.totalPay!=null) out.push("Estimated pay: ₱"+Number(attendanceState.totalPay).toFixed(2));
+  $("attendance-details").textContent=out.join("\n")||"No active shift. Press TIME IN to begin.";
 }
-async function refreshEmailVerificationState(user) {
-  const panel = $("email-verification-panel");
-  if (!user) { panel.classList.add("hidden"); return; }
-  try { await user.reload(); } catch (e) { console.warn("Could not refresh email verification state", e); }
-  const current = auth.currentUser;
-  if (current && current.emailVerified) {
-    panel.classList.add("hidden");
-    if ($("attendance-error").textContent.includes("verify your Firebase email")) $("attendance-error").textContent = "";
-  } else {
-    panel.classList.remove("hidden");
-  }
+function distanceMeters(lat1,lon1,lat2,lon2){const R=6371000,toRad=x=>x*Math.PI/180;const dLat=toRad(lat2-lat1),dLon=toRad(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+function getBeanLocation(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error("This device/browser does not support GPS location."));navigator.geolocation.getCurrentPosition(pos=>{const {latitude,longitude,accuracy}=pos.coords;const distance=distanceMeters(latitude,longitude,BEAN_LAT,BEAN_LNG);if(accuracy>150)return reject(new Error("GPS accuracy is too low (±"+Math.round(accuracy)+"m). Turn on precise location and try again."));if(distance>BEAN_RADIUS_METERS)return reject(new Error("You are about "+Math.round(distance)+"m from The Bean. Attendance is allowed only within "+BEAN_RADIUS_METERS+"m of the shop."));resolve({latitude,longitude,accuracy,distance,mapsUrl:"https://www.google.com/maps?q="+latitude+","+longitude});},err=>reject(new Error(err.code===1?"Please allow location access to verify you are at The Bean.":err.code===3?"GPS request timed out. Turn on location and try again.":"Unable to get your GPS location.")),{enableHighAccuracy:true,timeout:20000,maximumAge:0});});}
+async function compressPhoto(file){if(!file||!file.type.startsWith("image/"))throw new Error("Please choose a valid photo.");const url=URL.createObjectURL(file);try{const img=await new Promise((resolve,reject)=>{const x=new Image();x.onload=()=>resolve(x);x.onerror=reject;x.src=url;});const scale=Math.min(1,1000/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/jpeg",0.72);}finally{URL.revokeObjectURL(url);}}
+async function attendanceRequest(action, photoFile=null) {
+  if(attendanceBusy)return;
+  if(ATTENDANCE_API_URL.includes("PASTE_GOOGLE")){ $("attendance-error").textContent="Owner setup required: set ATTENDANCE_API_URL.";return; }
+  const user=auth&&auth.currentUser;if(!user){$("attendance-error").textContent="Please sign in again.";return;}
+  attendanceBusy=true;$("attendance-error").textContent="Checking GPS and saving attendance…";setAttendanceButtons();
+  try{
+    let location=null,photoData=null;
+    if(action==="TIME_IN"||action==="TIME_OUT"){
+      if(!photoFile)throw new Error("A selfie is required for TIME IN and TIME OUT.");
+      location=await getBeanLocation();photoData=await compressPhoto(photoFile);
+    }
+    const token=await user.getIdToken(true);
+    const body={action,idToken:token};if(location)Object.assign(body,location);if(photoData){body.photoData=photoData;body.photoName=(user.email||"staff").replace(/[^a-z0-9]/gi,"_")+"_"+action+"_"+Date.now()+".jpg";}
+    const res=await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});const data=await res.json();if(!data.ok)throw new Error(data.error||"Attendance request failed.");
+    renderAttendance(data.attendance);if(data.payroll)showToast("Shift completed","Net hours: "+data.payroll.netHours+" · Estimated pay: ₱"+Number(data.payroll.totalPay).toFixed(2));else showToast("Attendance updated",action.replaceAll("_"," "));
+  }catch(e){$("attendance-error").textContent=e.message||"Could not save attendance.";}
+  finally{attendanceBusy=false;setAttendanceButtons();$("attendance-photo").value="";}
 }
-$("resend-verification").addEventListener("click", async () => {
-  const user = auth && auth.currentUser;
-  if (!user) { $("verification-message").textContent = "Please log in again first."; return; }
-  const btn = $("resend-verification");
-  btn.disabled = true; btn.textContent = "SENDING...";
-  try {
-    await user.sendEmailVerification();
-    $("verification-message").textContent = "Verification email sent to " + (user.email || "your inbox") + ". Check Inbox, Spam, and Promotions.";
-  } catch (e) {
-    console.error("Resend verification error", e);
-    const messages = {
-      "auth/too-many-requests": "Too many requests. Wait a few minutes before trying again.",
-      "auth/network-request-failed": "Network error. Check your internet connection and try again.",
-      "auth/requires-recent-login": "Please log out and log in again, then resend the email."
-    };
-    $("verification-message").textContent = messages[e.code] || ("Could not send email: " + (e.message || e.code));
-  } finally { btn.disabled = false; btn.textContent = "RESEND VERIFICATION EMAIL"; }
-});
-
-async function attendanceRequest(action) {
-  if (attendanceBusy) return;
-  if (ATTENDANCE_API_URL.includes("PASTE_GOOGLE")) {
-    $("attendance-error").textContent = "Owner setup required: deploy the Apps Script and paste its Web App URL into ATTENDANCE_API_URL.";
-    return;
-  }
-  const user = auth && auth.currentUser;
-  if (!user) { $("attendance-error").textContent = "Please sign in again."; return; }
-  attendanceBusy = true; $("attendance-error").textContent = ""; setAttendanceButtons();
-  try {
-    const token = await user.getIdToken(true);
-    const res = await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,idToken:token})});
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || "Attendance request failed.");
-    renderAttendance(data.attendance);
-    if (data.payroll) showToast("Shift completed","Net hours: "+data.payroll.netHours+" · Estimated pay: ₱"+Number(data.payroll.totalPay).toFixed(2));
-    else showToast("Attendance updated",action.replaceAll("_"," "));
-  } catch(e) { $("attendance-error").textContent = e.message || "Could not save attendance."; }
-  finally { attendanceBusy = false; setAttendanceButtons(); }
-}
-async function loadAttendance() {
-  const user = auth && auth.currentUser; if (!user) return;
-  $("attendance-email").textContent = user.email || "Signed-in staff";
-  if (ATTENDANCE_API_URL.includes("PASTE_GOOGLE")) {
-    $("attendance-error").textContent = "Setup required: deploy Apps Script and paste its URL into ATTENDANCE_API_URL.";
-    renderAttendance({status:"OUT"}); return;
-  }
-  try {
-    const token = await user.getIdToken(true);
-    const res = await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"GET_STATUS",idToken:token})});
-    const data = await res.json(); if (!data.ok) throw new Error(data.error || "Could not load attendance.");
-    renderAttendance(data.attendance);
-  } catch(e) { $("attendance-error").textContent = e.message || "Could not load attendance."; }
-}
-$("att-time-in").addEventListener("click",()=>attendanceRequest("TIME_IN"));
+async function loadAttendance(){const user=auth&&auth.currentUser;if(!user)return;$("attendance-email").textContent=user.email||"Signed-in staff";try{const token=await user.getIdToken(true);const res=await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"GET_STATUS",idToken:token})});const data=await res.json();if(!data.ok)throw new Error(data.error||"Could not load attendance.");renderAttendance(data.attendance);}catch(e){$("attendance-error").textContent=e.message||"Could not load attendance.";}}
+function requestPhoto(action){pendingAttendanceAction=action;$("attendance-error").textContent="Take a selfie or choose a photo to continue.";$("attendance-photo").click();}
+$("attendance-photo").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f&&pendingAttendanceAction){const a=pendingAttendanceAction;pendingAttendanceAction=null;attendanceRequest(a,f);}});
+$("att-time-in").addEventListener("click",()=>requestPhoto("TIME_IN"));
 $("att-start-break").addEventListener("click",()=>attendanceRequest("START_BREAK"));
 $("att-end-break").addEventListener("click",()=>attendanceRequest("END_BREAK"));
-$("att-time-out").addEventListener("click",()=>{if(confirm("Record TIME OUT and finish this shift?")) attendanceRequest("TIME_OUT");});
+$("att-time-out").addEventListener("click",()=>{if(confirm("Record TIME OUT? You will need a selfie and GPS verification."))requestPhoto("TIME_OUT");});
 // END STAFF ATTENDANCE
 
 function subscribe(){
@@ -531,7 +487,6 @@ if (init()) {
 
       $("login").classList.add("hidden");
       $("dashboard").classList.remove("hidden");
-      await refreshEmailVerificationState(user);
       await loadAttendance();
       subscribe();
     } catch (error) {
