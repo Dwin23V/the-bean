@@ -1,11 +1,93 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Bean | Staff Orders</title>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The Bean | Staff Orders</title>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
-:root{--ink:#211b16;--cream:#f5f0e6;--paper:#fffaf2;--line:#e2d4c2;--green:#30483a;--muted:#76695d;--blue:#0877d1}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Arial,sans-serif}.top{background:#211b16;color:#fff;padding:22px max(22px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center}.brand{font:30px Georgia,serif;letter-spacing:.08em}.top small{color:#d8c9b8}.wrap{max-width:1180px;margin:34px auto;padding:0 20px}.heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h1{font:36px Georgia,serif;font-weight:normal;margin:0}.muted{color:var(--muted);font-size:13px}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin-top:18px;box-shadow:0 8px 24px #241d1708}.login{max-width:440px;margin:60px auto}.field{display:block;margin:14px 0 6px;font-size:13px;color:var(--muted)}input,select,button{font:inherit}input{width:100%;padding:13px;border:1px solid var(--line);border-radius:7px;background:white}button{border:0;border-radius:7px;padding:12px 16px;background:var(--green);color:white;font-weight:bold;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#76695d}.danger{background:#9d3d32}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-top:20px}.order{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px}.order-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.order h2{font:23px Georgia,serif;margin:0 0 6px}.pill{font-size:11px;font-weight:bold;border-radius:30px;padding:7px 10px;background:#eee5d8;white-space:nowrap}.meta{font-size:13px;line-height:1.7;color:#554a40;margin:12px 0}.items{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;margin:12px 0}.item{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0}.total{display:flex;justify-content:space-between;font:22px Georgia,serif;margin:14px 0}.statusrow{display:flex;gap:8px;align-items:center}.statusrow select{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:7px;background:#fff}.empty{text-align:center;padding:45px;color:var(--muted)}.error{color:#9d3d32;font-size:13px;white-space:pre-wrap}.hidden{display:none!important}.alert-toast{position:fixed;right:20px;top:20px;z-index:9999;max-width:360px;background:#30483a;color:#fff;padding:16px 18px;border-radius:10px;box-shadow:0 10px 30px #0003;display:none}.alert-toast.show{display:block;animation:toastIn .25s ease-out}@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}@media(max-width:600px){.wrap{margin:20px auto}.top{padding:18px 20px}.brand{font-size:24px}h1{font-size:30px}}
-</style></head><body><header class="top"><div class="brand">THE BEAN</div><small>STAFF ORDER MANAGEMENT</small></header>
-<main class="wrap"><section id="login" class="card login"><h1>Staff sign in</h1><p class="muted">Sign in with your authorized staff Firebase account.</p><form id="login-form"><label class="field" for="email">Email</label><input id="email" type="email" autocomplete="username" required><label class="field" for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button style="width:100%;margin-top:18px">SIGN IN</button></form><p id="login-error" class="error"></p></section>
-<section id="dashboard" class="hidden"><div class="heading"><div><h1>Online orders</h1><p class="muted" id="live-status">Connecting to Firebase…</p></div><div class="toolbar"><button class="secondary" id="refresh">REFRESH</button><button id="enable-alerts">ENABLE ALERTS</button><button id="logout">LOG OUT</button></div></div><div class="toolbar" style="margin-top:20px"><label class="muted" for="filter">Show:</label><select id="filter" style="padding:10px;border:1px solid var(--line);border-radius:7px"><option value="ALL">All orders</option><option>RECEIVED</option><option>PREPARING</option><option>READY TO PICK UP</option><option>RIDER IS OTW</option><option>DONE</option></select></div><div id="orders" class="orders"><div class="card empty">Loading orders…</div></div></section><p id="global-error" class="error"></p></main><div id="alert-toast" class="alert-toast" role="status" aria-live="polite"></div>
+:root{--ink:#211b16;--cream:#f5f0e6;--paper:#fffaf2;--line:#e2d4c2;--green:#30483a;--muted:#76695d;--blue:#0877d1}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Arial,sans-serif}.top{background:#211b16;color:#fff;padding:22px max(22px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center}.brand{font:30px Georgia,serif;letter-spacing:.08em}.top small{color:#d8c9b8}.wrap{max-width:1180px;margin:34px auto;padding:0 20px}.heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h1{font:36px Georgia,serif;font-weight:normal;margin:0}.muted{color:var(--muted);font-size:13px}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin-top:18px;box-shadow:0 8px 24px #241d1708}.login{max-width:440px;margin:60px auto}.field{display:block;margin:14px 0 6px;font-size:13px;color:var(--muted)}input,select,button{font:inherit}input{width:100%;padding:13px;border:1px solid var(--line);border-radius:7px;background:white}button{border:0;border-radius:7px;padding:12px 16px;background:var(--green);color:white;font-weight:bold;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#76695d}.danger{background:#9d3d32}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-top:20px}.order{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px}.order-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.order h2{font:23px Georgia,serif;margin:0 0 6px}.pill{font-size:11px;font-weight:bold;border-radius:30px;padding:7px 10px;background:#eee5d8;white-space:nowrap}.meta{font-size:13px;line-height:1.7;color:#554a40;margin:12px 0}.items{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;margin:12px 0}.item{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0}.total{display:flex;justify-content:space-between;font:22px Georgia,serif;margin:14px 0}.statusrow{display:flex;gap:8px;align-items:center}.statusrow select{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:7px;background:#fff}.empty{text-align:center;padding:45px;color:var(--muted)}.error{color:#9d3d32;font-size:13px;white-space:pre-wrap}.hidden{display:none!important}.alert-toast{position:fixed;right:20px;top:20px;z-index:9999;max-width:360px;background:#30483a;color:#fff;padding:16px 18px;border-radius:10px;box-shadow:0 10px 30px #0003;display:none}.alert-toast.show{display:block;animation:toastIn .25s ease-out}
+.notification-settings{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:min(100%,320px);max-width:420px}
+.notification-settings h3{margin:0 0 12px;font:20px Georgia,serif}
+.notification-settings label{display:block;margin:12px 0 6px;font-size:13px;color:var(--muted)}
+.notification-settings select,.notification-settings input[type=range]{width:100%;padding:10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.notification-settings input[type=range]{padding:0}
+.notification-settings .volume-label{display:flex;justify-content:space-between}
+@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}@media(max-width:600px){.wrap{margin:20px auto}.top{padding:18px 20px}.brand{font-size:24px}h1{font-size:30px}}
+
+.attendance-card h2{font:25px Georgia,serif;margin:0 0 6px}
+.attendance-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.attendance-actions{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 12px}
+.attendance-actions button{flex:1 1 190px;min-height:46px}
+.attendance-details{background:#f2eadf;border-radius:8px;padding:12px;font-size:13px;line-height:1.7;white-space:pre-line}
+</style>
+</head>
+  <body>
+    <header class="top">
+      <div class="brand">THE BEAN</div><small>STAFF ORDER MANAGEMENT</small></header>
+<main class="wrap">
+  <section id="login" class="card login">
+    <h1>Staff sign in</h1>
+    <p class="muted">Sign in with your authorized staff Firebase account.</p>
+    <form id="login-form">
+      <label class="field" for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label class="field" for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+      <button style="width:100%;margin-top:18px">SIGN IN</button></form><p id="login-error" class="error"></p>
+  </section>
+<section id="dashboard" class="hidden"><div class="heading">
+  <div>
+    <h1>Online orders</h1><p class="muted" id="live-status">Connecting to Firebase…</p>
+  </div>
+  <div class="toolbar">
+    <button class="secondary" id="refresh">REFRESH</button>
+    <button id="enable-alerts">ENABLE ALERTS</button>
+    <button id="logout">LOG OUT</button></div></div>
+
+  <section class="card attendance-card" id="attendance-card">
+    <div class="attendance-head"><div><h2>Staff Attendance</h2><p class="muted">Signed in as <strong id="attendance-email">—</strong></p></div><span class="pill" id="attendance-status">Checking attendance…</span></div>
+    <div class="attendance-actions">
+      <button type="button" id="att-time-in">TIME IN</button>
+      <button type="button" id="att-start-break" class="secondary" disabled>START BREAK</button>
+      <button type="button" id="att-end-break" class="secondary" disabled>END BREAK / TIME IN AGAIN</button>
+      <button type="button" id="att-time-out" class="danger" disabled>TIME OUT</button>
+    </div>
+    <div class="attendance-details" id="attendance-details">Attendance information will appear here.</div>
+    <p class="muted">One-hour break allowance. All break time, including time beyond 60 minutes, is deducted from payable hours.</p>
+    <p class="error" id="attendance-error"></p>
+  </section>
+  <div class="toolbar" style="margin-top:20px">
+    <div class="notification-settings">
+      <h3>🔔 Notification Sound Settings</h3>
+      <label for="notificationSound">Choose notification sound</label>
+      <select id="notificationSound">
+        <option value="loud">Loud Alarm</option>
+        <option value="police">Police-Style Alarm</option>
+        <option value="bell">Classic Bell</option>
+        <option value="chime">Soft Chime</option>
+        <option value="beep">Simple Beep</option>
+        <option value="silent">Silent</option>
+      </select>
+      <label class="volume-label" for="notificationVolume"><span>Volume</span><strong id="volumeValue">80%</strong></label>
+      <input type="range" id="notificationVolume" min="0" max="100" value="80">
+      <button type="button" id="test-sound" class="secondary" style="width:100%;margin-top:12px">🔊 TEST SOUND</button>
+      <p class="muted">Your choices are saved on this device.</p>
+    </div>
+    <label class="muted" for="filter">Show:</label>
+    <select id="filter" style="padding:10px;border:1px solid var(--line);border-radius:7px">
+      <option value="ALL">All orders</option>
+      <option>RECEIVED</option>
+      <option>PREPARING</option>
+      <option>READY TO PICK UP</option>
+      <option>RIDER IS OTW</option>
+      <option>DONE</option>
+    </select></div>
+  <div id="orders" class="orders">
+    <div class="card empty">Loading orders…</div>
+  </div>
+</section>
+  <p id="global-error" class="error"></p>
+</main>
+    <div id="alert-toast" class="alert-toast" role="status" aria-live="polite"></div>
 <script>
 // Use the SAME Firebase Web App configuration as index.html.
 const firebaseConfig={
@@ -17,6 +99,7 @@ const firebaseConfig={
   appId: "1:980884806492:web:c99ab47583aca61723ff99",
   measurementId: "G-SXNB5ZNCGR"
 };
+const ATTENDANCE_API_URL = "https://script.google.com/macros/s/AKfycbysHB6SNGoqJmEz_fw0-YeeDTxTJ7rFaAGW_mTNtzax_h_vy6nsELXdjrRC--vcUffm/exec";
 let auth=null,db=null,unsubscribe=null,allOrders=[];
 let alertsEnabled=false, audioContext=null, knownOrderIds=new Set(), firstOrdersSnapshot=true;
 const $=id=>document.getElementById(id);
@@ -64,41 +147,77 @@ function showToast(title, message) {
   showToast.timer = setTimeout(() => toast.classList.remove("show"), 6500);
 }
 
-function playOrderSound() {
-  if (!alertsEnabled || !audioContext) return;
+const soundSelector = $("notificationSound");
+const volumeSlider = $("notificationVolume");
+const volumeValue = $("volumeValue");
 
+function loadSoundSettings() {
+  soundSelector.value = localStorage.getItem("beanNotificationSound") || "loud";
+  volumeSlider.value = localStorage.getItem("beanNotificationVolume") || "80";
+  volumeValue.textContent = volumeSlider.value + "%";
+}
+soundSelector.addEventListener("change", () => {
+  localStorage.setItem("beanNotificationSound", soundSelector.value);
+});
+volumeSlider.addEventListener("input", () => {
+  volumeValue.textContent = volumeSlider.value + "%";
+  localStorage.setItem("beanNotificationVolume", volumeSlider.value);
+});
+
+function playTone(frequency, duration, startTime, volume, type = "square") {
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, startTime);
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.exponentialRampToValueAtTime(Math.max(volume, 0.0002), startTime + 0.02);
+  gain.gain.setValueAtTime(Math.max(volume, 0.0002), startTime + duration - 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration);
+}
+
+async function playOrderSound(testOnly = false) {
+  if (!testOnly && !alertsEnabled) return;
+  if (soundSelector.value === "silent") return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) {
+    if (testOnly) alert("This browser does not support audio alerts.");
+    return;
+  }
   try {
-    if (audioContext.state === "suspended") {
-      audioContext.resume();
+    if (!audioContext) audioContext = new AudioContextClass();
+    if (audioContext.state === "suspended") await audioContext.resume();
+    const volume = (Number(volumeSlider.value) / 100) * 0.30;
+    if (volume <= 0) return;
+    const now = audioContext.currentTime + 0.03;
+    switch (soundSelector.value) {
+      case "loud":
+        for (let i = 0; i < 5; i++) playTone(950, 0.25, now + i * 0.4, volume);
+        break;
+      case "police":
+        for (let i = 0; i < 8; i++) playTone(i % 2 === 0 ? 750 : 1150, 0.28, now + i * 0.32, volume);
+        break;
+      case "bell":
+        playTone(880, 0.55, now, volume, "sine");
+        playTone(1175, 0.55, now + 0.08, volume * 0.7, "sine");
+        break;
+      case "chime":
+        [523, 659, 784].forEach((f, i) => playTone(f, 0.42, now + i * 0.20, volume, "sine"));
+        break;
+      case "beep":
+        playTone(1000, 0.18, now, volume);
+        playTone(1000, 0.18, now + 0.30, volume);
+        break;
     }
-
-    // Three short, alternating alarm bursts. Volume is intentionally strong
-    // but kept below full output to reduce the chance of audio clipping.
-    const pattern = [880, 660, 880, 660, 880, 660];
-    const startAt = audioContext.currentTime + 0.03;
-
-    pattern.forEach((frequency, index) => {
-      const start = startAt + index * 0.22;
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-
-      oscillator.type = "square";
-      oscillator.frequency.setValueAtTime(frequency, start);
-
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.32, start + 0.025);
-      gain.gain.setValueAtTime(0.32, start + 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
-
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.20);
-    });
   } catch (error) {
     console.warn("Could not play order alert sound:", error);
   }
 }
+$("test-sound").addEventListener("click", () => playOrderSound(true));
+loadSoundSettings();
 
 function notifyNewOrder(order) {
   const orderNumber = String(order.orderId || order.id).slice(0, 10).toUpperCase();
@@ -156,6 +275,70 @@ async function enableAlerts() {
 
 // Connect the button to the browser permission and sound setup.
 $("enable-alerts").addEventListener("click", enableAlerts);
+
+
+// THE BEAN STAFF ATTENDANCE
+let attendanceState = {status:"OUT"}, attendanceBusy = false;
+function setAttendanceButtons() {
+  const s = attendanceState.status || "OUT";
+  $("att-time-in").disabled = attendanceBusy || s !== "OUT";
+  $("att-start-break").disabled = attendanceBusy || s !== "WORKING";
+  $("att-end-break").disabled = attendanceBusy || s !== "ON_BREAK";
+  $("att-time-out").disabled = attendanceBusy || s !== "WORKING";
+  $("attendance-status").textContent = s.replaceAll("_"," ");
+}
+function renderAttendance(s) {
+  attendanceState = s || {status:"OUT"};
+  setAttendanceButtons();
+  const out = [];
+  for (const [label,key] of [["Time in","timeIn"],["Break started","breakStart"],["Returned from break","breakEnd"],["Time out","timeOut"]]) {
+    if (attendanceState[key]) out.push(label + ": " + new Date(attendanceState[key]).toLocaleString("en-PH"));
+  }
+  if (attendanceState.breakMinutes != null) out.push("Break minutes: " + attendanceState.breakMinutes);
+  if (attendanceState.netHours != null) out.push("Net working hours: " + Number(attendanceState.netHours).toFixed(2));
+  if (attendanceState.extraHours != null) out.push("Extra hours: " + Number(attendanceState.extraHours).toFixed(2));
+  if (attendanceState.totalPay != null) out.push("Estimated pay: ₱" + Number(attendanceState.totalPay).toFixed(2));
+  $("attendance-details").textContent = out.join("\\n") || "No active shift. Press TIME IN to begin.";
+}
+async function attendanceRequest(action) {
+  if (attendanceBusy) return;
+  if (ATTENDANCE_API_URL.includes("PASTE_GOOGLE")) {
+    $("attendance-error").textContent = "Owner setup required: deploy the Apps Script and paste its Web App URL into ATTENDANCE_API_URL.";
+    return;
+  }
+  const user = auth && auth.currentUser;
+  if (!user) { $("attendance-error").textContent = "Please sign in again."; return; }
+  attendanceBusy = true; $("attendance-error").textContent = ""; setAttendanceButtons();
+  try {
+    const token = await user.getIdToken(true);
+    const res = await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,idToken:token})});
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Attendance request failed.");
+    renderAttendance(data.attendance);
+    if (data.payroll) showToast("Shift completed","Net hours: "+data.payroll.netHours+" · Estimated pay: ₱"+Number(data.payroll.totalPay).toFixed(2));
+    else showToast("Attendance updated",action.replaceAll("_"," "));
+  } catch(e) { $("attendance-error").textContent = e.message || "Could not save attendance."; }
+  finally { attendanceBusy = false; setAttendanceButtons(); }
+}
+async function loadAttendance() {
+  const user = auth && auth.currentUser; if (!user) return;
+  $("attendance-email").textContent = user.email || "Signed-in staff";
+  if (ATTENDANCE_API_URL.includes("PASTE_GOOGLE")) {
+    $("attendance-error").textContent = "Setup required: deploy Apps Script and paste its URL into ATTENDANCE_API_URL.";
+    renderAttendance({status:"OUT"}); return;
+  }
+  try {
+    const token = await user.getIdToken(true);
+    const res = await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"GET_STATUS",idToken:token})});
+    const data = await res.json(); if (!data.ok) throw new Error(data.error || "Could not load attendance.");
+    renderAttendance(data.attendance);
+  } catch(e) { $("attendance-error").textContent = e.message || "Could not load attendance."; }
+}
+$("att-time-in").addEventListener("click",()=>attendanceRequest("TIME_IN"));
+$("att-start-break").addEventListener("click",()=>attendanceRequest("START_BREAK"));
+$("att-end-break").addEventListener("click",()=>attendanceRequest("END_BREAK"));
+$("att-time-out").addEventListener("click",()=>{if(confirm("Record TIME OUT and finish this shift?")) attendanceRequest("TIME_OUT");});
+// END STAFF ATTENDANCE
 
 function subscribe(){
   if(unsubscribe) unsubscribe();
@@ -319,6 +502,7 @@ if (init()) {
 
       $("login").classList.add("hidden");
       $("dashboard").classList.remove("hidden");
+      await loadAttendance();
       subscribe();
     } catch (error) {
       $("login-error").textContent = "Staff verification failed: " + error.message;
