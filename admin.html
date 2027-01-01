@@ -1,9 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>The Bean | Staff Orders</title>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Bean | Staff Orders</title>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
 :root{--ink:#211b16;--cream:#f5f0e6;--paper:#fffaf2;--line:#e2d4c2;--green:#30483a;--muted:#76695d;--blue:#0877d1}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Arial,sans-serif}.top{background:#211b16;color:#fff;padding:22px max(22px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center}.brand{font:30px Georgia,serif;letter-spacing:.08em}.top small{color:#d8c9b8}.wrap{max-width:1180px;margin:34px auto;padding:0 20px}.heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}h1{font:36px Georgia,serif;font-weight:normal;margin:0}.muted{color:var(--muted);font-size:13px}.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;margin-top:18px;box-shadow:0 8px 24px #241d1708}.login{max-width:440px;margin:60px auto}.field{display:block;margin:14px 0 6px;font-size:13px;color:var(--muted)}input,select,button{font:inherit}input{width:100%;padding:13px;border:1px solid var(--line);border-radius:7px;background:white}button{border:0;border-radius:7px;padding:12px 16px;background:var(--green);color:white;font-weight:bold;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#76695d}.danger{background:#9d3d32}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-top:20px}.order{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px}.order-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.order h2{font:23px Georgia,serif;margin:0 0 6px}.pill{font-size:11px;font-weight:bold;border-radius:30px;padding:7px 10px;background:#eee5d8;white-space:nowrap}.meta{font-size:13px;line-height:1.7;color:#554a40;margin:12px 0}.items{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;margin:12px 0}.item{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0}.total{display:flex;justify-content:space-between;font:22px Georgia,serif;margin:14px 0}.statusrow{display:flex;gap:8px;align-items:center}.statusrow select{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:7px;background:#fff}.empty{text-align:center;padding:45px;color:var(--muted)}.error{color:#9d3d32;font-size:13px;white-space:pre-wrap}.hidden{display:none!important}.alert-toast{position:fixed;right:20px;top:20px;z-index:9999;max-width:360px;background:#30483a;color:#fff;padding:16px 18px;border-radius:10px;box-shadow:0 10px 30px #0003;display:none}.alert-toast.show{display:block;animation:toastIn .25s ease-out}
 .notification-settings{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:min(100%,320px);max-width:420px}
@@ -54,6 +51,7 @@
     <div class="attendance-details" id="attendance-details">Attendance information will appear here.</div>
     <p class="muted">One-hour break allowance. All break time, including time beyond 60 minutes, is deducted from payable hours.</p>
     <p class="error" id="attendance-error"></p>
+    <div id="email-verification-panel" class="hidden" style="margin-top:12px"><button type="button" class="secondary" id="resend-verification">RESEND VERIFICATION EMAIL</button><p class="muted" id="verification-message">Your email is not verified yet. Request a new verification link.</p></div>
   </section>
   <div class="toolbar" style="margin-top:20px">
     <div class="notification-settings">
@@ -99,7 +97,7 @@ const firebaseConfig={
   appId: "1:980884806492:web:c99ab47583aca61723ff99",
   measurementId: "G-SXNB5ZNCGR"
 };
-const ATTENDANCE_API_URL = "https://script.google.com/macros/s/AKfycbysHB6SNGoqJmEz_fw0-YeeDTxTJ7rFaAGW_mTNtzax_h_vy6nsELXdjrRC--vcUffm/exec";
+const ATTENDANCE_API_URL = "PASTE_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE";
 let auth=null,db=null,unsubscribe=null,allOrders=[];
 let alertsEnabled=false, audioContext=null, knownOrderIds=new Set(), firstOrdersSnapshot=true;
 const $=id=>document.getElementById(id);
@@ -300,6 +298,37 @@ function renderAttendance(s) {
   if (attendanceState.totalPay != null) out.push("Estimated pay: ₱" + Number(attendanceState.totalPay).toFixed(2));
   $("attendance-details").textContent = out.join("\\n") || "No active shift. Press TIME IN to begin.";
 }
+async function refreshEmailVerificationState(user) {
+  const panel = $("email-verification-panel");
+  if (!user) { panel.classList.add("hidden"); return; }
+  try { await user.reload(); } catch (e) { console.warn("Could not refresh email verification state", e); }
+  const current = auth.currentUser;
+  if (current && current.emailVerified) {
+    panel.classList.add("hidden");
+    if ($("attendance-error").textContent.includes("verify your Firebase email")) $("attendance-error").textContent = "";
+  } else {
+    panel.classList.remove("hidden");
+  }
+}
+$("resend-verification").addEventListener("click", async () => {
+  const user = auth && auth.currentUser;
+  if (!user) { $("verification-message").textContent = "Please log in again first."; return; }
+  const btn = $("resend-verification");
+  btn.disabled = true; btn.textContent = "SENDING...";
+  try {
+    await user.sendEmailVerification();
+    $("verification-message").textContent = "Verification email sent to " + (user.email || "your inbox") + ". Check Inbox, Spam, and Promotions.";
+  } catch (e) {
+    console.error("Resend verification error", e);
+    const messages = {
+      "auth/too-many-requests": "Too many requests. Wait a few minutes before trying again.",
+      "auth/network-request-failed": "Network error. Check your internet connection and try again.",
+      "auth/requires-recent-login": "Please log out and log in again, then resend the email."
+    };
+    $("verification-message").textContent = messages[e.code] || ("Could not send email: " + (e.message || e.code));
+  } finally { btn.disabled = false; btn.textContent = "RESEND VERIFICATION EMAIL"; }
+});
+
 async function attendanceRequest(action) {
   if (attendanceBusy) return;
   if (ATTENDANCE_API_URL.includes("PASTE_GOOGLE")) {
@@ -502,6 +531,7 @@ if (init()) {
 
       $("login").classList.add("hidden");
       $("dashboard").classList.remove("hidden");
+      await refreshEmailVerificationState(user);
       await loadAttendance();
       subscribe();
     } catch (error) {
