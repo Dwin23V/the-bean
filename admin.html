@@ -50,7 +50,7 @@
     </div>
     <div class="attendance-details" id="attendance-details">Attendance information will appear here.</div>
     <p class="muted">One-hour break allowance. All break time, including time beyond 60 minutes, is deducted from payable hours.</p>
-    <p class="muted">For TIME IN and TIME OUT, take or upload a clear selfie. GPS must confirm you are at The Bean.</p><input id="attendance-photo" type="file" accept="image/*" capture="user" class="hidden"><p class="error" id="attendance-error"></p>
+    <p class="muted">For TIME IN and TIME OUT, take or upload a clear selfie. GPS must confirm you are at The Bean.</p><input id="attendance-photo" type="file" accept="image/*" capture="user" class="hidden"><p class="error" id="attendance-error"></p><button type="button" id="resend-verification" class="secondary hidden" style="margin-top:8px">RESEND VERIFICATION EMAIL</button><p class="muted hidden" id="verification-help">After clicking, check Gmail Inbox, Spam, and Promotions. Open the Firebase email and click Verify Email, then sign out and sign in again.</p>
   </section>
   <div class="toolbar" style="margin-top:20px">
     <div class="notification-settings">
@@ -313,10 +313,30 @@ async function attendanceRequest(action, photoFile=null) {
     const body={action,idToken:token};if(location)Object.assign(body,location);if(photoData){body.photoData=photoData;body.photoName=(user.email||"staff").replace(/[^a-z0-9]/gi,"_")+"_"+action+"_"+Date.now()+".jpg";}
     const res=await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});const data=await res.json();if(!data.ok)throw new Error(data.error||"Attendance request failed.");
     renderAttendance(data.attendance);if(data.payroll)showToast("Shift completed","Net hours: "+data.payroll.netHours+" · Estimated pay: ₱"+Number(data.payroll.totalPay).toFixed(2));else showToast("Attendance updated",action.replaceAll("_"," "));
-  }catch(e){$("attendance-error").textContent=e.message||"Could not save attendance.";}
+  }catch(e){$("attendance-error").textContent=e.message||"Could not save attendance.";if(/verify your firebase email/i.test(e.message||"")){$("resend-verification").classList.remove("hidden");$("verification-help").classList.remove("hidden");}}
   finally{attendanceBusy=false;setAttendanceButtons();$("attendance-photo").value="";}
 }
-async function loadAttendance(){const user=auth&&auth.currentUser;if(!user)return;$("attendance-email").textContent=user.email||"Signed-in staff";try{const token=await user.getIdToken(true);const res=await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"GET_STATUS",idToken:token})});const data=await res.json();if(!data.ok)throw new Error(data.error||"Could not load attendance.");renderAttendance(data.attendance);}catch(e){$("attendance-error").textContent=e.message||"Could not load attendance.";}}
+async function loadAttendance(){const user=auth&&auth.currentUser;if(!user)return;$("attendance-email").textContent=user.email||"Signed-in staff";try{const token=await user.getIdToken(true);const res=await fetch(ATTENDANCE_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"GET_STATUS",idToken:token})});const data=await res.json();if(!data.ok)throw new Error(data.error||"Could not load attendance.");renderAttendance(data.attendance);}catch(e){$("attendance-error").textContent=e.message||"Could not load attendance.";if(/verify your firebase email/i.test(e.message||"")){$("resend-verification").classList.remove("hidden");$("verification-help").classList.remove("hidden");}}}
+async function resendVerificationEmail(){
+  const user=auth&&auth.currentUser;
+  if(!user){$("attendance-error").textContent="Please sign in again before requesting verification.";return;}
+  const button=$("resend-verification");button.disabled=true;button.textContent="SENDING…";
+  try{
+    await user.reload();
+    const refreshed=auth.currentUser;
+    if(refreshed&&refreshed.emailVerified){
+      $("attendance-error").textContent="Your email is already verified. Please sign out and sign in again.";
+      $("resend-verification").classList.add("hidden");$("verification-help").classList.add("hidden");
+      return;
+    }
+    await refreshed.sendEmailVerification();
+    $("attendance-error").textContent="Verification email sent to "+(refreshed.email||"your email")+". Check Inbox, Spam, and Promotions.";
+    $("verification-help").classList.remove("hidden");
+  }catch(e){
+    $("attendance-error").textContent="Could not send verification email: "+(e.message||e);
+  }finally{button.disabled=false;button.textContent="RESEND VERIFICATION EMAIL";}
+}
+$("resend-verification").addEventListener("click",resendVerificationEmail);
 function requestPhoto(action){pendingAttendanceAction=action;$("attendance-error").textContent="Take a selfie or choose a photo to continue.";$("attendance-photo").click();}
 $("attendance-photo").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f&&pendingAttendanceAction){const a=pendingAttendanceAction;pendingAttendanceAction=null;attendanceRequest(a,f);}});
 $("att-time-in").addEventListener("click",()=>requestPhoto("TIME_IN"));
